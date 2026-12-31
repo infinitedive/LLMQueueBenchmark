@@ -3,3 +3,10 @@
 /z_human_tmp
 /report_runs/
 /report_runs_dev/
+/sweep_runs*/
+/runs/
+/.local/
+.cursor/debug.log
+__pycache__/
+*.pyc
+.env

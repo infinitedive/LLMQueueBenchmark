@@ -1,0 +1,84 @@
+name: Workspace checks
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Recompute public results from repeat tables
+        run: |
+          python results/cpu-pilot/verify.py
+          python results/historical-v1/verify.py
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HF_HUB_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Mentiforce-013/llm-benchmark-client
+          ref: 590be5a81fe40c178492b18418ca37a21c4ffda4
+          path: llm-benchmark-client
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Mentiforce-013/llm-scheduler-server
+          ref: f2bc60de44728c51550265c9c74cd2dba29c81f2
+          path: llm-scheduler-server
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install server and create a tiny local checkpoint
+        run: |
+          python -m venv llm-scheduler-server/.venv
+          source llm-scheduler-server/.venv/bin/activate
+          python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ./llm-scheduler-server transformers==4.56.1 "httpx<0.29"
+          python examples/check_streaming_batch.py llm-scheduler-server --expect 2 --save-model .local/toy
+      - name: Validate matrix plans and run a local HTTP sweep
+        working-directory: llm-benchmark-client
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install -e . "pandas<3" "transformers>=4.56,<5" "openai>=1.109,<2"
+          for spec in ../docs/operations/ml-sys-report-spec*.json
+          do
+            python -m llm_bench.cli.report_matrix --spec "$spec" --phase all --dry-run
+          done
+          python -m llm_bench.cli.portfolio_run --device cpu --model "$(cd ../.local/toy && pwd)" \
+            --max-tokens 3 --request-budget 3 --horizon-s 30 --lambdas 2 4 \
+            --sweep-repeats 2 --outdir-root ../report_runs/smoke
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          report = Path("../report_runs/smoke/report_outputs")
+          with (report / "batch_execution.csv").open() as source:
+              runs = list(csv.DictReader(source))
+          probes = list(report.parent.glob("custom_*/lambda*/preflight.json"))
+          assert len(probes) == 8
+          for path in probes:
+              check = json.loads(path.read_text())
+              assert check["checked"] == 8 and check["failed"] == 0
+              assert all(row["ids_verified"] for row in check["inputs"])
+          assert len(runs) == 8
+          assert all(row["coverage"] == "complete" and int(row["requests_total"]) == 3 for row in runs), runs
+          PY

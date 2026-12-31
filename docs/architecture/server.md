@@ -1,64 +1,22 @@
-# Server Architecture
+# Server architecture
 
-Scope: Internal architecture of `llm-scheduler-server` (`batching_scheduler`).
+FastAPI owns the [HTTP contract](../interfaces/http-api.md). The custom runtime owns queueing and model execution. The managed vLLM runtime delegates both to a child process. Only the client produces experiment reports.
 
-## Domain Responsibilities
+## Scheduler invariants
 
-- `batching_scheduler.server`: FastAPI app, endpoint wiring, request lifecycle objects, mode routing.
-- `batching_scheduler.schedulers`: scheduler interface and implementations.
-- `batching_scheduler.engine`: model manager and batch processing execution.
-- `batching_scheduler.utils`: config, logging, metrics, exporters, history, GPU monitor.
-- `batching_scheduler.server.vllm_*`: spawned vLLM subprocess and forwarding integration.
+- Both custom schedulers preserve arrival order and use a monotonic clock. The processing loop wakes on new arrivals or the scheduler’s next deadline.
+- The naive policy releases a full batch or waits until the oldest request reaches a fixed timeout in seconds.
+- The dynamic policy chooses a target size and timeout from three queue-depth tiers. Thresholds satisfy `1 ≤ q1 < q2`. Size targets and timeouts are nondecreasing. The low-load target is at least two. The policy checks maximum wait, full batch and timeout in that order. Dynamic deadlines use milliseconds.
+- A timeout can release a partial batch. It cannot interrupt an active model call. The oldest request may therefore wait longer than the configured threshold.
 
-## Layering Intent
+## From release to model call
 
-1. Foundation layer: `utils`
-2. Core execution layer: `engine`, `schedulers`
-3. Boundary and composition layer: `server`
+The server records the release size before invoking the batch processor in a worker thread. The processor excludes cancelled or invalid requests, preserves result positions and groups consecutive requests by output limit. Limits of `[8, 8, 4, 8]` yield calls with `[2, 1, 1]` input rows.
 
-`server` owns HTTP behavior and composes lower layers; lower layers should not own HTTP contract details.
+Each group uses left padding and one greedy Transformers generation call. The streamer skips the prompt tensor, decodes generated rows separately and counts each row through its first EOS, excluding subsequent padding. JSON and streaming responses share this path. A cancelled stream stops delivering text while the active static batch finishes.
 
-## Runtime Modes
+## What the server measures
 
-- **Custom scheduler mode**: request queue + scheduler + batch processor.
-- **vLLM runtime**: managed vLLM subprocess plus forwarding.
+Queue time runs from admission to release. Service time runs from release to generation group completion for each successful request. Token timing uses model callbacks. A row may finish generating before its terminal usage event is sent. HTTP accounting lasts through the last response body or disconnect.
 
-All modes share API boundary obligations and observability expectations.
-
-## Key Runtime Components
-
-- Request lifecycle model for queueing and streaming event coordination.
-- Scheduler implementations with batch size/timeout logic.
-- Batch processor for model/tokenization execution.
-- Metrics instrumentation, exporters, and optional history buffering.
-- GPU monitoring facilities where hardware/runtime support exists.
-
-## Extension Points
-
-- Add scheduler strategy via scheduler interface and registration.
-- Extend batch/model processing in engine modules.
-- Extend spawned vLLM launch/forwarding controls within vLLM integration modules.
-- Extend metrics/export/history surfaces with compatibility discipline.
-
-## Architectural Constraints
-
-- Server should not own benchmark report generation.
-- Internal scheduler/engine details should not leak as undocumented API assumptions.
-- Metrics and streaming behavior changes must preserve published contracts or ship with coordinated migration updates.
-
-## Scheduler Invariants
-
-- Batch-release timing authority belongs to scheduler policy, not to a fixed server polling interval.
-- The server may orchestrate wakeups and execution, but it must honor scheduler-provided release deadlines.
-- Scheduler timeout/deadline comparisons use a monotonic clock basis to avoid wall-clock drift effects.
-- Dynamic low-load policy must preserve a nonzero accumulation opportunity before sparse arrivals are released.
-- Dynamic scheduler policy is three-tier (low/mid/high) and must preserve monotone threshold ordering (`q1 < q2`).
-- Dynamic tier targets must remain monotone across tiers (`bs_min <= bs_mid <= bs_max`, `timeout_min_ms <= timeout_mid_ms <= timeout_max_ms`).
-- Bounded completion still applies: timeout and max-wait caps can release underfilled batches when deadlines are reached.
-
-## Related Docs
-
-- `docs/interfaces/server-cli-env.md`
-- `docs/interfaces/http-api.md`
-- `docs/data-models/telemetry-schema.md`
-- `docs/architecture/end-to-end-flow.md`
+The managed proxy streams the upstream body and closes it on completion or disconnect. Its HTTP metrics describe the gateway. Use the child’s registry for engine observations. See [telemetry](../data-models/telemetry-schema.md), [runtime options](../interfaces/server-cli-env.md) and the [end-to-end flow](end-to-end-flow.md).

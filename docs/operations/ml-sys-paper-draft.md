@@ -1,5 +1,7 @@
 # ML Systems Benchmarking Under Controlled Poisson Load
 
+> **Archived draft, schema 1.1.0.** The [subsequent audit](../../results/historical-v1/README.md) found 44,641 blank responses counted as successes, only eight distinct prompts and no usable server telemetry. The earlier client included local waiting and drain. These figures cannot support a ranking of the current runtimes. Use the [revised protocol](ml-sys-report-methodology.md) for new experiments.
+
 ## Abstract
 
 This paper reports a controlled ML systems comparison across three inference modes:
@@ -33,7 +35,7 @@ report outputs produced by the canonical benchmark client artifact flow.
 
 ### Experiment Contract
 
-- **Executed protocol source:** `docs/operations/ml-sys-report-spec.ssh-tunnel.json`
+- **Executed protocol source:** [historical tunnel configuration](../../results/historical-v1/protocol.json)
   (endpoint/IP details redacted in this document).
 - **Active scope:** Poisson conditions C1-C3 (`custom_naive`, `custom_dynamic`, `vllm`).
 - **Out-of-scope in this report:** closed-loop controls (planned but not included in
@@ -61,11 +63,11 @@ The report follows explicit ownership boundaries:
 
 All comparative quantitative claims in this document are grounded in:
 
-- `llm-benchmark-client/report_runs/report_outputs/rq1_mode_comparison.csv`
-- `llm-benchmark-client/report_runs/report_outputs/rq2_saturation_points.csv`
-- `llm-benchmark-client/report_runs/report_outputs/rq3_custom_vs_vllm_deltas.csv`
-- `llm-benchmark-client/report_runs/report_outputs/artifact_validation.csv`
-- `llm-benchmark-client/report_runs/report_outputs/mlsys_report_summary.md`
+- [rq1_mode_comparison.csv](../../results/historical-v1/rq1_mode_comparison.csv)
+- [rq2_saturation_points.csv](../../results/historical-v1/rq2_saturation_points.csv)
+- [rq3_custom_vs_vllm_deltas.csv](../../results/historical-v1/rq3_custom_vs_vllm_deltas.csv)
+- [artifact_validation.csv](../../results/historical-v1/artifact_validation.csv)
+- [mlsys_report_summary.md](../../results/historical-v1/mlsys_report_summary.md)
 
 Artifact integrity is complete for the analyzed scope: 639 checks, 0 missing required
 artifacts.
@@ -223,4 +225,3 @@ saturation within the tested lambda grid. `custom_dynamic` slightly improves ove
 lower tail latency from lambda 4 onward in this experiment. These findings are bounded
 to the tested configuration and should be interpreted as workload- and platform-specific
 evidence rather than universal scheduler behavior.
-

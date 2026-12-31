@@ -1,66 +1,17 @@
-# End-to-End Flow
+# End-to-end flow
 
-This document describes the runtime flow across client and server, including request handling and telemetry correlation.
+## From experiment to response
 
-## Benchmark Execution Flow
+1. **Select the runtime.** The portfolio command launches the two custom policies in sequence. The matrix command targets one externally started mode per live invocation. Both verify [server identity and model](../interfaces/http-api.md#readiness) and record their commands in `experiment.json`.
+2. **Prepare the workload.** The client renders chat turns once when selected and fingerprints the resulting pool. Before timing, managed workflows compare token IDs with the server and require visible text for each distinct input. Each sweep repeat uses the base seed plus its zero-based repeat index. Match corresponding repeats across modes.
+3. **Schedule arrivals.** Poisson arrivals use absolute deadlines until the horizon or request budget. Closed-loop runs cycle through prompts, waiting for a slot when concurrency is full.
+4. **Dispatch.** The client separates time waiting for a slot from the SDK call. It requests a streamed completion with usage. The [custom server](server.md) schedules and batches requests. The vLLM gateway forwards them to its child.
+5. **Consume the stream.** The client marks the first non-whitespace text, accumulates output and reads usage even from a chunk without choices. It records completion or failure. Empty output is a failure. Missing token counts remain unknown.
 
-1. Client CLI resolves run configuration and workload inputs.
-2. Workload loader prepares prompts and related metadata.
-3. Arrival generator emits request schedule:
-   - closed-loop deterministic sequencing, or
-   - Poisson inter-arrival process.
-4. Client request executor sends `/v1/completions` requests, optionally streaming.
-5. Client captures request timestamps and output/token metadata into request records.
-6. Server accepts requests and routes by configured mode:
-   - custom batching path (`BatchingServer` + scheduler + batch processor), or
-   - spawned vLLM runtime path (managed subprocess + forwarding).
-7. Server returns completion responses (JSON or SSE stream).
-8. Client persists request-level artifacts and computes aggregate reports.
+## From measurements to evidence
 
-## Server Processing Flow (Custom Scheduler Mode)
+The poller samples one Prometheus endpoint alongside the load and takes a final sample after outstanding work drains. Compare changes in cumulative counters within the run. Never subtract timestamps from independent client and server clocks.
 
-1. HTTP handler creates request lifecycle state.
-2. Request enters scheduler queue.
-3. Scheduler forms batch based on size/timeout policy.
-4. Batch processor performs tokenization and model inference.
-5. Stream events or final completion are emitted to requester.
-6. Metrics are updated for queue, batch, token, latency, and request status.
+The client writes [request records](../data-models/requestrecord.md), summaries and [run artifacts](../data-models/run-artifacts.md). Check failures, outstanding requests at the arrival cutoff and drain time before interpreting throughput. The [steady window](../principles/metrics-semantics.md#denominators) counts only successful completions inside its boundaries.
 
-## vLLM Mode Flow
-
-- Server starts a vLLM subprocess via launch arguments and host/port settings.
-- Server forwards `/v1/*` traffic to that spawned vLLM endpoint.
-- Health checks validate upstream vLLM reachability via `/v1/models`.
-
-Across runtimes, API compatibility and telemetry integration should remain consistent with published interfaces.
-
-## Telemetry Correlation Flow
-
-1. Server continuously updates Prometheus-backed metrics.
-2. Client telemetry poller scrapes metrics endpoints at configured intervals.
-3. Client aligns telemetry samples with run windows and request aggregates.
-4. Output includes time series and summary data where telemetry is available.
-
-## Ground vs Derived in Flow Context
-
-- **Ground events**: request sends/receives, stream chunks, server metric snapshots.
-- **Derived outputs**: percentiles, per-bin summaries, throughput-latency windows, sweep curves.
-
-## Extension Hooks in Flow
-
-- Client extension points:
-  - workload sources,
-  - arrival policies,
-  - analysis/report outputs.
-- Server extension points:
-  - scheduler strategies,
-  - model/batch handling,
-  - vLLM spawn launch/forwarding controls,
-  - metrics exporter/history capabilities.
-
-## Related Docs
-
-- `docs/architecture/client.md`
-- `docs/architecture/server.md`
-- `docs/principles/metrics-semantics.md`
-- `docs/data-models/run-artifacts.md`
+Sweeps aggregate repeats at each offered rate. The [report workflow](../operations/benchmark-recipes.md) validates the selected runs and compares policies. Inspect the actual request population, telemetry coverage and launch settings before making performance claims.

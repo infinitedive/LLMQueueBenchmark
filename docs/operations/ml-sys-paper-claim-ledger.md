@@ -1,20 +1,21 @@
 # ML Systems Paper Claim Ledger (Poisson C1-C3)
 
-This ledger maps quantitative performance claims in the manuscript draft to the approved
-evidence set under `llm-benchmark-client/report_runs/report_outputs`.
+> **Archived draft, schema 1.1.0.** The [subsequent audit](../../results/historical-v1/README.md) found 44,641 blank responses counted as successes, only eight distinct prompts and no usable server telemetry. The earlier client included local waiting and drain. These figures cannot support a ranking of the current runtimes. Use the [revised protocol](ml-sys-report-methodology.md) for new experiments.
+
+This ledger maps quantitative performance claims in the manuscript draft to the [archived aggregate tables](../../results/historical-v1/README.md).
 
 Scope note:
 - This ledger covers quantitative result claims in Abstract/Results/Interpretation.
 - Experimental setup disclosures (hardware profile, runtime flags, and topology) are
   configuration context, not inferred performance claims.
 
-## Approved Evidence Sources
+## Historical evidence sources
 
-- `llm-benchmark-client/report_runs/report_outputs/rq1_mode_comparison.csv`
-- `llm-benchmark-client/report_runs/report_outputs/rq2_saturation_points.csv`
-- `llm-benchmark-client/report_runs/report_outputs/rq3_custom_vs_vllm_deltas.csv`
-- `llm-benchmark-client/report_runs/report_outputs/artifact_validation.csv`
-- `llm-benchmark-client/report_runs/report_outputs/mlsys_report_summary.md`
+- [rq1_mode_comparison.csv](../../results/historical-v1/rq1_mode_comparison.csv)
+- [rq2_saturation_points.csv](../../results/historical-v1/rq2_saturation_points.csv)
+- [rq3_custom_vs_vllm_deltas.csv](../../results/historical-v1/rq3_custom_vs_vllm_deltas.csv)
+- [artifact_validation.csv](../../results/historical-v1/artifact_validation.csv)
+- [mlsys_report_summary.md](../../results/historical-v1/mlsys_report_summary.md)
 
 ## Quantitative Claim Mapping
 
@@ -42,4 +43,3 @@ Scope note:
 | RQ3-003 | Results (RQ3) | p95 latency delta is positive for all lambdas, from +5.205 s (lambda 1) to +1133.837 s (lambda 24). | `rq3_custom_vs_vllm_deltas.csv` | Field `delta_lat_p95_s`, rows `lambda_rps = 1.0, 24.0` |
 | RQ3-004 | Results (RQ3) | p95 TTFT delta is positive for all lambdas, from +4.052 s (lambda 1) to +1129.176 s (lambda 24). | `rq3_custom_vs_vllm_deltas.csv` | Field `delta_ttft_p95_s`, rows `lambda_rps = 1.0, 24.0` |
 | RQ3-005 | Results (RQ3) | p95 TPOT delta remains positive, +0.006 s (lambda 1) and approximately +0.077 s at higher lambdas. | `rq3_custom_vs_vllm_deltas.csv` | Field `delta_tpot_p95_s`, rows `lambda_rps = 1.0..24.0` |
-

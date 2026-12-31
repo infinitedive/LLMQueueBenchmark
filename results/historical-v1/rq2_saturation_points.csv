@@ -1,0 +1,4 @@
+mode_id,saturation_lambda_rps,throughput_ratio_at_saturation,latency_growth_ratio_at_saturation,status
+custom_dynamic,4.0,0.4056198531369553,6.30122699701843,detected
+custom_naive,4.0,0.42695853507360476,5.544888266982283,detected
+vllm,,,,not_detected_in_grid

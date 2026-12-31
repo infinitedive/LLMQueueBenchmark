@@ -1,53 +1,33 @@
-# Metrics Semantics
+# Metric definitions · schema 2.0
 
-Scope: Canonical meaning and ownership model for performance metrics across client and server.
+## Client timing
 
-## Ownership Model
+All client timestamps use one monotonic clock, in seconds. Record arrival when the client schedules the request, dispatch after acquiring the concurrency slot, first text on the first non-whitespace streamed text, and completion when the stream ends or fails.
 
-- Client is authoritative for client-observed request timings and derived client metrics.
-- Server is authoritative for server-internal timing/resource metrics (queueing, batching internals, GPU telemetry).
-- Aggregated reports may combine both sources, but source ownership must remain explicit.
+| Field | Computation |
+|---|---|
+| `client_wait_s` | `sent_ts − arrival_ts` |
+| `ttft_s` | `first_token_ts − sent_ts` |
+| `total_latency_s` | `completion_ts − sent_ts` |
+| `arrival_latency_s` | `completion_ts − arrival_ts` |
+| `tpot_s` | `(completion_ts − first_token_ts) / (completion_tokens − 1)` when at least two tokens and both times are known |
 
-## Primary Metric Definitions
+Dispatch means entry to the SDK call. HTTP connection setup, transport and any configured retries are included. Client TTFT measures visible text, which can lag the first model token. Client TPOT includes stream termination and potential buffering. [Server histograms](../data-models/telemetry-schema.md) use their own clock and measure different events. Never subtract timestamps across machines.
 
-- **TTFT (client)**: first token timestamp minus send timestamp.
-- **Total latency (client)**: completion timestamp minus send timestamp.
-- **TPOT (client)**: generation span normalized by generated token count.
-- **Throughput (client-derived)**: requests/sec and tokens/sec over configured windows.
-- **Queue/service dimensions (server-derived)**: from server metrics exports, not inferred from client-only events.
+## Success and coverage
 
-Detailed field-level formulas and schema live in:
-- `docs/data-models/requestrecord.md`
-- `docs/data-models/telemetry-schema.md`
+A stream with no visible text is an `EmptyCompletion` failure. Keep failed requests in the raw logs and report their count. Use successful requests for latency percentiles. Only server-reported usage populates token counts. Missing counts stay null. A full-run token rate is unavailable if successful completions lack output usage.
 
-## Streaming Semantics Impact
+## Denominators
 
-- Streaming responses are first-class for TTFT/TPOT capture.
-- In custom non-vLLM streaming mode, usage-bearing terminal events enable robust client output and token accounting.
-- Non-streaming mode remains valid for total latency and completion outcomes, with reduced token-arrival granularity.
+- `throughput_req_per_s` divides successes by full elapsed time, including outstanding work after new arrivals stop.
+- `steady_req_per_s` divides successful completions in `[start + warmup, arrival_cutoff − cooldown)` by the duration of that interval. Latency percentiles with a `steady_` prefix use the same completion cohort. The contributing requests might have arrived earlier.
+- `outstanding_at_cutoff` counts requests still incomplete at the arrival boundary. `drain_s` measures the remaining time to completion. A request budget can stop arrivals before the horizon. Closed-loop measurements use the end of the run as the cutoff.
 
-## Percentiles and Aggregation
+A sweep reports means and sample standard deviations across repeats. An average of per-repeat p95s is different from a pooled p95. Inspect the per-repeat request counts and use sufficient samples before interpreting tail statistics.
 
-- Client percentile and distribution outputs are computed from client records.
-- Server percentile outputs exposed by exporters/history are server-side derived and should be labeled accordingly.
-- Reports must not blend client and server percentile sources without explicit attribution.
+## Migrating from 1.x
 
-## Timing and Alignment Principles
+Earlier clients timestamped requests before admission, accepted the first chunk regardless of content and could substitute word counts for token counts. Retain the historical schema with its original results. Neither missing dispatch timestamps nor model batching can be reconstructed reliably from those client records.
 
-- Client and server clocks are independent timelines unless explicitly aligned.
-- Correlation across sources should use scrape/request context windows, not implicit timestamp equivalence.
-- Warmup/cooldown exclusion windows apply to steady-state throughput/latency interpretations.
-
-## Change Discipline
-
-Changes to metric meaning, units, or attribution require synchronized updates to:
-- this file,
-- `docs/data-models/requestrecord.md`,
-- `docs/data-models/telemetry-schema.md`,
-- `docs/interfaces/http-api.md` when endpoint payload semantics change.
-
-## Related Docs
-
-- `docs/data-models/requestrecord.md`
-- `docs/data-models/telemetry-schema.md`
-- `docs/architecture/end-to-end-flow.md`
+[Request record](../data-models/requestrecord.md) · [Run artifacts](../data-models/run-artifacts.md) · [Comparison protocol](../operations/ml-sys-report-methodology.md)
