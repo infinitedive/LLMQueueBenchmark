@@ -47,7 +47,7 @@ python -m batching_scheduler \
   --vllm-host 127.0.0.1 \
   --vllm-port 8001 \
   ... \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8000
 ```
 
@@ -65,7 +65,7 @@ python -m batching_scheduler \
   --vllm-launch-arg=half \
   --vllm-launch-arg=--gpu-memory-utilization \
   --vllm-launch-arg=0.7 \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8000
 ```
 
@@ -83,7 +83,7 @@ python -m batching_scheduler \
   --vllm-launch-arg=bfloat16 \
   --vllm-launch-arg=--gpu-memory-utilization \
   --vllm-launch-arg=0.85 \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8000
 ```
 
@@ -101,7 +101,7 @@ python -m batching_scheduler \
   --vllm-launch-arg=half \
   --vllm-launch-arg=--gpu-memory-utilization \
   --vllm-launch-arg=0.6 \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8000
 ```
 

@@ -1,113 +1,28 @@
-# ML Systems Portfolio Report Template
+# Streaming inference experiment
 
-Use this template after completing the experiment matrix and generating RQ outputs.
+Use this outline with the [comparison checklist](ml-sys-comparison-validity-checklist.md) and [example report](../../results/cpu-pilot/README.md).
 
-Expected analysis outputs (from `llm_bench.analysis.mlsys_report`):
-- `artifact_validation.csv`
-- `rq1_mode_comparison.csv`
-- `rq2_saturation_points.csv`
-- `rq3_custom_vs_vllm_deltas.csv`
-- `mlsys_report_summary.md`
+## Question and result
 
-## 1. Methodology
+Describe the decision the experiment informs. Give one observed tradeoff with units, load, uncertainty and scope. Identify what remains unresolved.
 
-### 1.1 System Under Test
+## Setup
 
-Describe:
-- server runtime and scheduler modes evaluated (`custom+naive`, `custom+dynamic`, `vllm`);
-- model/tokenizer identifiers;
-- hardware profile and GPU capability details.
+| Control | Record |
+|---|---|
+| Code and platform | Client and server commits, model and tokenizer revisions, device, software, dtype, network path |
+| Serving | Runtime, scheduler thresholds and timeouts, vLLM configuration where applicable, policy order |
+| Workload | Prompt source, verified size and length distribution, token limits, sampling, seeds and truncation |
+| Traffic | Arrival process, offered rates, horizon, concurrency, warmup, cooldown, repeats and any request budget |
+| Validation | Preflight, visible output checks, failures, telemetry coverage and artifact validation |
 
-Use:
-- `docs/operations/ml-sys-report-spec.json`
-- `docs/interfaces/server-cli-env.md`
-- `docs/operations/vllm-gpu-settings.md`
+## Results
 
-### 1.2 Workload and Traffic Model
+1. Compare steady completions/s and p95 time to first visible text at matched offered rates. Include repeat dispersion, client waiting, outstanding requests and drain. Use `rq1_mode_comparison.csv` and the individual sweep rows.
+2. Show requests per release and tensor rows per call from complete `batch_execution.csv` rows. Explain differences between whole-run and steady windows.
+3. Report the saturation rule and grid resolution alongside `rq2_saturation_points.csv`. Explain any missing threshold.
+4. When both runtimes were measured, report matched-load whole-run deltas from `rq3_custom_vs_vllm_deltas.csv`. Identify configuration differences.
 
-Describe:
-- workload mode and prompt token envelope;
-- arrival mode(s): Poisson sweep and closed-loop controls;
-- lambda grid, horizon/iterations, repeats, and concurrency cap.
+## Limitations and reproduction
 
-Use:
-- `docs/operations/ml-sys-report-spec.json`
-- `docs/interfaces/client-cli.md`
-
-### 1.3 Metrics and Attribution
-
-Describe:
-- client-owned metrics: TTFT, TPOT, total latency, req/s, tok/s;
-- server-owned metrics: queue/batch/resource telemetry from `/metrics*`;
-- aggregation approach (mean/std + p50/p95/p99 where applicable).
-
-Use:
-- `docs/principles/metrics-semantics.md`
-- `docs/data-models/requestrecord.md`
-- `docs/data-models/telemetry-schema.md`
-
-### 1.4 Execution Protocol
-
-Describe:
-- server startup verification (`/health`, `/v1/models`);
-- benchmark run orchestration and output locations;
-- artifact completeness checks before interpretation.
-
-Use:
-- `docs/operations/local-dev.md`
-- `docs/operations/benchmark-recipes.md`
-- `artifact_validation.csv`
-
-## 2. Results by Research Question
-
-### 2.1 RQ1: Effect of batching strategy on latency and throughput
-
-Primary evidence:
-- `rq1_mode_comparison.csv`
-
-Report:
-- throughput trends across lambda;
-- latency p95 behavior by mode;
-- TTFT/TPOT differences under matched load.
-
-Suggested claim guardrail:
-- keep client-derived metrics separate from server-derived telemetry.
-
-### 2.2 RQ2: Saturation load levels
-
-Primary evidence:
-- `rq2_saturation_points.csv`
-- per-mode sweep summaries (`sweep_summary.csv`)
-
-Report:
-- detected saturation point per mode;
-- definition used (throughput ratio + latency growth rule);
-- whether saturation was not observed in grid for any mode.
-
-### 2.3 RQ3: Custom scheduler vs vLLM under identical workloads
-
-Primary evidence:
-- `rq3_custom_vs_vllm_deltas.csv`
-
-Report:
-- per-lambda deltas for throughput and latency;
-- crossover points where advantage flips;
-- variance notes from repeated runs.
-
-## 3. Threats to Validity
-
-Include at minimum:
-- **Clock domains:** client and server clocks are independent timelines.
-- **Stochastic arrivals:** Poisson variability requires repeated runs and spread reporting.
-- **Telemetry availability:** mode/config differences can change visible server metrics.
-- **Hardware constraints:** vLLM dtype and GPU-memory settings may affect comparability.
-- **External validity:** conclusions are bounded by model, workload, and hardware profile.
-
-## 4. Reproducibility Appendix
-
-Attach:
-- exact spec file used (`ml-sys-report-spec.json`);
-- runtime launch commands per mode;
-- client commands (or `report_matrix` invocations);
-- artifact directory tree snapshot;
-- schema/version notes where relevant.
+Discuss sample size, output quality, bottlenecks, measurement gaps and transfer to other workloads. Link the sanitized spec, commands, [metric definitions](../principles/metrics-semantics.md), plots, aggregate tables, `artifact_validation.csv` and verification procedure. Keep private logs separate.

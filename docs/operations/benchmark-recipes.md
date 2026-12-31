@@ -1,130 +1,70 @@
-# Benchmark Recipes
+# Experiment recipes
 
-Scope: Canonical usage patterns for benchmark execution and artifact generation.
+Use [the setup guide](local-dev.md) first. Run these commands from `llm-benchmark-client/` in the client environment. Use new output directories to keep trials independent.
 
-## Recipe 0: Recruiter-Friendly Quick Sweep
+## Check the pipeline without a GPU
 
-Goal: provide a low-friction, copy/paste sweep that validates end-to-end benchmark execution.
-
-Pattern:
-- Start server with a minimal custom runtime configuration.
-- Run client with `--sweep`, a short horizon, and a small lambda set.
-- Validate `sweep_raw.csv`, `sweep_summary.csv`, and `capacity_curve.png`.
-- Use this as a demonstration path before deeper tuning.
-
-## Recipe 1: Basic Single Run
-
-Goal: produce one run with request-level and summary artifacts.
-
-Pattern:
-- Start server.
-- Run client with explicit API URL, model, workload, and output directory.
-- Validate `requests.*`, `summary.*`, and plot outputs.
-
-## Recipe 2: Poisson Capacity Probe
-
-Goal: observe latency/throughput behavior under open-loop pressure.
-
-Pattern:
-- Use `--arrival poisson` with explicit `--lambda-rps` and `--horizon-s`.
-- Configure `--max-concurrent` high enough for target pressure profile.
-- Inspect throughput-latency time-series and percentiles.
-
-## Recipe 3: Closed-Loop Deterministic Pass
-
-Goal: collect deterministic iteration-based measurements.
-
-Pattern:
-- Use `--arrival closed` and `--iterations`.
-- Keep prompt set fixed for repeatability.
-- Compare runs for regression checks.
-
-## Recipe 4: Multi-Lambda Sweep
-
-Goal: generate aggregate performance envelope.
-
-Pattern:
-- Enable `--sweep` and configure lambda range/set and repetitions.
-- Validate `sweep_raw.csv`, `sweep_summary.csv`, and `capacity_curve.png`.
-- Drill into per-lambda subdirectories for run-level diagnostics.
-
-## Recipe 5: Telemetry-Correlated Run
-
-Goal: combine client and server observability outputs.
-
-Pattern:
-- Provide metrics endpoint URL and ensure `/metrics*` endpoints are available.
-- Run benchmark with telemetry polling enabled.
-- Inspect `server_metrics_timeseries.csv` and summary metadata.
-
-## Recipe 6: ML Systems Report Matrix + RQ Tables
-
-Goal: execute the report condition matrix and produce RQ1/RQ2/RQ3 analysis tables.
-
-Pattern:
-- Follow condition matrix and fairness controls from `docs/operations/ml-sys-report-methodology.md`.
-- Run one sweep per mode (`custom_naive`, `custom_dynamic`, `vllm`) using matched client settings.
-- Validate expected sweep and per-run artifacts before interpretation.
-- Generate report tables/summary with:
-  - `python -m llm_bench.analysis.mlsys_report --mode ... --outdir ...`
-- Keep metric attribution explicit (client-derived vs server-derived) in all report claims.
-
-## Recipe 7: Dev Cadence Matrix (Balanced)
-
-Goal: run a faster matrix loop for development and debugging before full production sweeps.
-
-Pattern:
-- Use dev spec: `docs/operations/ml-sys-report-spec.dev.json`.
-- Run `report_matrix` with the dev spec to reduce horizon/lambda/repeats.
-- Write outputs to `report_runs_dev/*` to avoid mixing with production artifacts.
-- Validate and analyze with the same `mlsys_report` command pattern, pointing to dev output paths.
-
-## Recipe 8: One-Command Portfolio Repro (Naive + Dynamic)
-
-Goal: run a fully reproducible portfolio workflow in one command without vLLM.
-
-Pattern:
-- Start custom+naive server, run client sweep (`lambda = [1, 2, 4]`, repeats `2`), stop server.
-- Start custom+dynamic server with fixed dynamic profile, run same sweep, stop server.
-- Run `mlsys_report` in no-vLLM mode (`--allow-missing-vllm`).
-- Print naive/dynamic/report output directories at the end.
-
-Command:
+The [two-policy CPU walkthrough](local-dev.md#run-both-policies-over-http) generates a toy checkpoint and starts both servers for you. For a quick check against an already running TinyLlama server, send eight requests in one pass.
 
 ```bash
-python -m llm_bench.cli.portfolio_run
+python -m llm_bench --arrival closed --iterations 1 --workload demo \
+  --max-concurrent 2 --max-tokens 16 --outdir ../report_runs/first-pass
 ```
 
-## Recipe 8: Remote Server Matrix Execution
+Inspect the failure count and sample output locally. A completion without visible text fails. The built-in demo has eight short prompts. For a token-length test, supply a newline-delimited file and use `--workload file --workload-file prompts.txt --num-prompts 20 --min-prompt-toks 128 --max-prompt-toks 512`. Check the actual pool size, tokenizer and truncation counter.
 
-Goal: run the report matrix from this machine against a remote inference server.
+## Sweep one running server
 
-Pattern:
-- Use remote spec: `docs/operations/ml-sys-report-spec.remote.json`.
-- Keep fairness controls identical to production spec; only remote endpoint URLs differ.
-- Plan with `--dry-run`, then execute `--phase all` for the full matrix.
-- If remote metrics/API are not directly reachable, establish SSH port forwarding before client runs.
+```bash
+python -m llm_bench --arrival poisson --workload demo --num-prompts 8 \
+  --seed 42 --max-concurrent 64 --max-tokens 128 --horizon-s 30 \
+  --warmup-s 5 --cooldown-s 5 --window-s 1 --sweep \
+  --sweep-lambdas 1 2 4 8 --sweep-repeats 2 --outdir ../report_runs/pilot
+```
 
-## Recipe 9: SSH Tunnel Matrix Execution
+Check `sweep_raw.csv` for backlog at cutoff, failure counts, client wait and steady throughput. The [artifact guide](../data-models/run-artifacts.md) explains the time bases and CSV headers.
 
-Goal: run matrix benchmarks through an SSH tunnel when only SSH is exposed.
+## Run the two-policy workflow
 
-Pattern:
-- Start tunnel from WSL using Windows-hosted key path (example):
-  - `ssh -i /mnt/c/Users/garuc/.ssh/id_rsa -o IdentitiesOnly=yes -p 11296 -L 8000:127.0.0.1:8000 root@205.196.144.74`
-- Use tunnel spec: `docs/operations/ml-sys-report-spec.ssh-tunnel.json`.
-- Run mode-specific matrix with `report_matrix --mode-id ...` or full run with `--phase all`.
+Stop any server on the selected port. The command launches local custom servers in sequence. Preview the commands first, then remove `--dry-run`. The default device is CUDA.
 
-## Output Validation Checklist
+```bash
+python -m llm_bench.cli.portfolio_run --dry-run --lambdas 1 2 4 \
+  --sweep-repeats 2 --horizon-s 30 --outdir-root ../report_runs/portfolio_repro
+```
 
-- Artifact directory structure matches `docs/data-models/run-artifacts.md`.
-- Request-level records have expected canonical fields.
-- Summary files include latency and throughput dimensions.
-- Telemetry outputs are present when metrics scraping is enabled.
+## Run a matrix against managed servers
 
-## Related Docs
+Start with the [dev spec](ml-sys-report-spec.dev.json). Preview every command. A live run accepts one mode at a time. Start the matching [naive server](local-dev.md#run-a-model-server-manually) in a separate terminal before the second command.
 
-- `docs/interfaces/client-cli.md`
-- `docs/interfaces/http-api.md`
-- `docs/principles/artifact-contract.md`
-- `docs/operations/ml-sys-report-methodology.md`
+```bash
+SPEC=../docs/operations/ml-sys-report-spec.dev.json
+python -m llm_bench.cli.report_matrix --spec "$SPEC" --phase all --dry-run
+python -m llm_bench.cli.report_matrix --spec "$SPEC" --phase poisson --mode-id custom_naive
+```
+
+Stop the naive server, start the documented dynamic profile, and run
+
+```bash
+python -m llm_bench.cli.report_matrix --spec "$SPEC" --phase poisson --mode-id custom_dynamic
+python -m llm_bench.analysis.mlsys_report --spec "$SPEC" \
+  --mode custom_naive=../report_runs_dev/custom_naive \
+  --mode custom_dynamic=../report_runs_dev/custom_dynamic \
+  --allow-missing-vllm --require-clean-validation --outdir ../report_runs_dev/report_outputs
+```
+
+To add the managed vLLM reference, start that runtime, execute mode `vllm` and replace `--allow-missing-vllm` with `--mode vllm=../report_runs_dev/vllm`. Choose a fresh report directory. Use `--phase closed` with `custom_dynamic_closed` or `vllm_closed` for controls. Keep those controls separate from Poisson comparisons.
+
+For the [longer protocol](ml-sys-report-spec.json) switch the spec and change `report_runs_dev` to `report_runs`. The matrix resolves spec output paths relative to `--root`, defaulting to the parent of the current working directory.
+
+## Remote endpoints
+
+Use a local copy of [the remote example](ml-sys-report-spec.remote.json) and replace its reserved hostname with a server you control. For SSH, forward the remote loopback port instead and use [the tunnel example](ml-sys-report-spec.ssh-tunnel.json).
+
+```bash
+ssh -N -L 127.0.0.1:8000:127.0.0.1:8000 user@your-host.example
+```
+
+Keep that session running while using the matrix client. The managed matrix checks `/health` and `/v1/models`. A standalone compatible inference endpoint without scheduler metadata can be tested with the single-server client.
+
+Before sharing results, review the [comparison checklist](ml-sys-comparison-validity-checklist.md). Keep raw prompts, server addresses, machine-specific paths and credentials out of the published bundle.

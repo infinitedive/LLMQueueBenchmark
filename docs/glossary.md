@@ -23,10 +23,13 @@ Canonical terminology for the LLMQueueBenchmark knowledge base.
 
 - **Streaming Request**: `/v1/completions` call with `stream=true` returning SSE chunks.
 - **Non-Streaming Request**: `/v1/completions` call with `stream=false` returning one JSON response.
-- **TTFT**: Time to first token from client send timestamp to first token timestamp.
+- **TTFT**: In client schema 2.0, elapsed time from dispatch to the first visible (non-whitespace) streamed text. See [metric definitions](principles/metrics-semantics.md).
 - **TPOT**: Time per output token for generated tokens.
-- **Total Latency**: End-to-end client-observed latency from send to completion.
+- **Total Latency**: Dispatch to completion. Arrival latency also counts the wait for a client slot.
 - **Queue Time / Service Time**: Server-side timing dimensions obtained from server metrics, not derived from client timestamps alone.
+
+- **Release** means the group selected by a scheduler.
+- **Tensor batch** means the rows processed together in one model call. One release may require several calls.
 
 ## Data and Artifact Terms
 

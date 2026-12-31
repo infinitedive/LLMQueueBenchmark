@@ -1,50 +1,21 @@
-# Artifact Contract
+# Artifact contract
 
-Scope: Rules for benchmark output production, structure, and compatibility.
+The benchmark client owns the [run, sweep and report files](../data-models/run-artifacts.md). Preserve the raw run directories and derive tables, plots and narrative summaries from the same measurements.
 
-## Producer of Record
+## Check a run
 
-- Benchmark artifacts must be produced by the canonical `llm-benchmark-client` pipeline.
-- Ad-hoc scripts may be used for temporary local debugging but are not authoritative artifact producers.
+- Require `requests_total = requests_ok + requests_failed`. JSONL and CSV must contain the same ordered, unique request IDs. Preserve failures and calculate latency percentiles over successful requests.
+- Report the [observation window](metrics-semantics.md), outstanding requests and drain alongside throughput. Keep missing token usage and unavailable server observations distinct from zero.
+- Keep raw prompts, outputs, errors, paths and endpoints private until reviewed for publication.
 
-## Artifact Classes
+## Check a comparison
 
-- **Run artifacts**: one benchmark execution and associated tables/plots.
-- **Sweep artifacts**: aggregated multi-rate runs and capacity outputs.
-- **Telemetry artifacts**: server metric series captured during runs.
+Run `python -m llm_bench.analysis.mlsys_report` with `--require-clean-validation` and the matching `--spec` for a matrix. Inspect `artifact_validation.csv` even if the report stops early. A standalone run can succeed without prompt counts or plots. The comparison validator requires `per_bin_summary.csv` for every run, at least one successful request per run and `capacity_curve.png` for each sweep. Keep sweep plots enabled and use an endpoint that supplies prompt usage.
 
-Canonical file-level schemas are defined in `docs/data-models/run-artifacts.md`.
+Match load grids and repeat controls across modes. Check the prompt digest, seed, model, request limits and measurement windows. Document hardware and server revisions separately. See the [comparison checklist](../operations/ml-sys-comparison-validity-checklist.md).
 
-## Contract Rules
+For `batch_execution.csv`, `complete` requires zero failures, request totals matching both released requests and tensor rows, consistent release and call counters, and a plausible truncation count. The reader rejects counter decreases and detected restarts. `partial` indicates insufficient or inconsistent evidence. `unavailable` means no readable matching counters. Report these gaps even when client measurements are valid.
 
-- Artifact naming and placement should remain centralized through analysis schema utilities.
-- Machine-consumable outputs (`jsonl`, `csv`, `json`) must remain stable unless intentionally versioned/migrated.
-- Human-readable summaries and plots should be derived from canonical data artifacts rather than hand-maintained narratives.
+## Change a schema
 
-## Compatibility Expectations
-
-- Additive artifact evolution is preferred.
-- Breaking schema changes require:
-  - explicit migration note,
-  - synchronized docs and parser updates,
-  - recipe updates where user workflow changes.
-
-## Quality and Integrity
-
-- Outputs should distinguish request-level failures from successful completions.
-- Aggregates should clearly indicate whether server telemetry was present.
-- Sweep summaries should maintain clear per-lambda aggregation semantics.
-
-## Change Discipline
-
-When artifact behavior changes, update:
-- this file,
-- `docs/data-models/run-artifacts.md`,
-- `docs/operations/benchmark-recipes.md`,
-- related reporting/analysis docs.
-
-## Related Docs
-
-- `docs/data-models/run-artifacts.md`
-- `docs/interfaces/client-cli.md`
-- `docs/principles/metrics-semantics.md`
+Prefer additive changes. Keep names in `analysis.schema` and request columns in `loadgen.records`. Version incompatible changes and document their migration. Update writers, readers, validation tests, [artifact definitions](../data-models/run-artifacts.md) and [recipes](../operations/benchmark-recipes.md) together. Keep [historical measurements](metrics-semantics.md#migrating-from-1x) separate when timing definitions differ.

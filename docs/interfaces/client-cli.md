@@ -1,62 +1,32 @@
-# Client CLI Contract
+# Client CLI
 
-Scope: `llm-benchmark-client` command-line interface for run configuration and artifact production.
+After [setup](../operations/local-dev.md), `llm-bench` and `python -m llm_bench` run the same client. Use `python -m llm_bench --help` for all flags. A single run targets an already running [streaming completion endpoint](http-api.md).
 
-## Entry Points
+## Run controls
 
-- Installed command: `llm-bench`
-- Module command: `python -m llm_bench`
+| Option | Behavior |
+|---|---|
+| `--api-url`, `--model`, `--api-key` | OpenAI-compatible base URL, model identifier and API key. The default base is `http://127.0.0.1:8000/v1` |
+| `--metrics-url`, `--metrics-interval` | Poll `http://127.0.0.1:8000/metrics` every 0.5 seconds by default. Configure this separately for remote servers |
+| `--arrival poisson` | Default open-loop traffic at `--lambda-rps 5`. Stop at the first active limit, `--horizon-s 60` or `--request-budget 0`. Zero disables a limit. Keep at least one positive |
+| `--arrival closed` | Run `--iterations 10` per prompt by default under the concurrency cap |
+| `--max-concurrent`, `--max-tokens` | Defaults of 32 concurrent client calls and up to 128 generated tokens per request |
+| `--retry-attempts` | Total SDK attempts, default 1. The SDK controls delays and ignores the legacy `--retry-backoff-s` |
+| `--warmup-s`, `--cooldown-s`, `--window-s` | Trim the [steady observation interval](../principles/metrics-semantics.md) at either end, then group completions into windows. Defaults are 0, 0 and 1 second |
+| `--outdir`, `--no-plots` | Choose an output directory and optionally suppress run and sweep plots. Keep plots enabled for sweeps used in comparisons |
 
-Both entry points are expected to provide equivalent behavior.
+## Workloads and repeats
 
-## Core Arguments
+`--workload demo` supplies eight prompts. Other built-ins are `short`, `long` and `mixed`. Use `file` with a newline-delimited `--workload-file` or select `wikitext` or `lambada` with `--dataset-split`. The default token limits (`--min-prompt-toks 128 --max-prompt-toks 2048`) apply only to file and dataset inputs. Check `actual_num_prompts` against the requested `--num-prompts` (default 20).
 
-- `--api-url`: Base URL for OpenAI-compatible server API.
-- `--metrics-url`: URL for server metrics scraping (optional but recommended for telemetry).
-- `--model`: Model identifier used in request payloads and reporting labels.
-- `--arrival`: Arrival mode (`closed` or `poisson`).
-- `--lambda-rps`: Poisson arrival rate (requests per second).
-- `--horizon-s`: Poisson run duration.
-- `--request-budget`: Optional hard cap on number of requests in open-loop mode.
-- `--iterations`: Closed-loop iterations per prompt.
-- `--max-concurrent`: Max in-flight requests in client load generator.
-- `--max-tokens`: Target max generation length per request.
-- `--warmup-s`, `--cooldown-s`: Timing windows excluded from steady-state aggregates.
-- `--window-s`: Window size for throughput-latency time series.
-- `--outdir`: Output directory for run artifacts.
+`--sweep` requires Poisson arrivals. Provide distinct positive rates with `--sweep-lambdas` or use the single `--lambda-rps` value. Each rate gets `--sweep-repeats 3` by default. Repeat `r` uses `--seed` (default 42) plus the zero-based repeat index `r` at every rate.
 
-## Workload Arguments
+## Multi-mode workflows
 
-- `--workload` selects workload mode.
-- Additional workload-specific flags configure dataset/file inputs and sampling behavior.
+Run these modules with `python -m`. The [experiment recipes](../operations/benchmark-recipes.md) include dry runs and complete commands.
 
-Workload argument semantics are owned by workload loading and orchestration code; this document captures only the interface surface.
+- `llm_bench.cli.portfolio_run` starts local naive and dynamic servers in sequence and produces a policy comparison.
+- `llm_bench.cli.report_matrix` reads `--spec`. Preview all commands with `--phase all --dry-run`. Select one `--mode-id` per live run against an externally started server.
+- `llm_bench.analysis.mlsys_report` compares existing sweeps. Pass `--mode ID=DIR` per mode, a fresh `--outdir` and `--require-clean-validation`. Supply the matching `--spec` for a matrix. Use `--allow-missing-vllm` for a policy-only report.
 
-## Sweep Arguments
-
-- `--sweep` enables multi-rate orchestration.
-- Sweep arguments control lambda ranges/sets, repetitions, and output location for aggregate artifacts.
-
-## Behavioral Contract
-
-- CLI configuration must deterministically map to run configuration inputs.
-- Client remains responsible for:
-  - request generation and dispatch,
-  - client-side timestamp capture,
-  - telemetry scraping (if enabled),
-  - artifact generation.
-- Client CLI must not introduce server-side scheduling behavior simulation.
-
-## Compatibility Rules
-
-- Additive arguments are preferred over breaking renames/removals.
-- Breaking changes to argument names or defaults require:
-  - update to this file,
-  - update to `docs/operations/benchmark-recipes.md`,
-  - update to any relevant report/schema docs.
-
-## Related Docs
-
-- `docs/interfaces/http-api.md`
-- `docs/data-models/run-artifacts.md`
-- `docs/principles/client-server-separation.md`
+[Run artifacts](../data-models/run-artifacts.md) · [Client architecture](../architecture/client.md)

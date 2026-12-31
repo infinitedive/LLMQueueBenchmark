@@ -1,12 +1,12 @@
 {
-  "report_id": "mlsys_portfolio_v1",
+  "report_id": "mlsys_portfolio_v2",
   "fairness_controls": {
     "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
     "tokenizer": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
     "workload": "demo",
-    "num_prompts": 20,
-    "min_prompt_toks": 128,
-    "max_prompt_toks": 2048,
+    "num_prompts": 8,
+    "min_prompt_toks": 1,
+    "max_prompt_toks": 512,
     "seed": 42,
     "max_tokens": 128,
     "max_concurrent": 64,

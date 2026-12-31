@@ -1,0 +1,3 @@
+mode_id,saturation_lambda_rps,throughput_ratio_at_saturation,latency_growth_ratio_at_saturation,status
+custom_dynamic,,,,not_detected_in_grid
+custom_naive,,,,not_detected_in_grid

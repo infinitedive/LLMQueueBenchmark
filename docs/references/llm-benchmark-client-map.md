@@ -7,6 +7,9 @@ Reference map for `llm_bench` modules, responsibilities, and common call paths.
 - `llm_bench.__main__`: module entrypoint.
 - `llm_bench.cli.runner`: single-run orchestration.
 - `llm_bench.cli.sweep`: multi-rate sweep orchestration.
+- `llm_bench.cli.portfolio_run` starts and stops one local server per policy.
+- `llm_bench.cli.report_matrix` checks a running server and executes a mode from a JSON spec.
+- `llm_bench.analysis.mlsys_report` validates sweep artifacts, reconciles batching counters and compares results.
 
 ## Module Responsibilities
 

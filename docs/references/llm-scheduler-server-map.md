@@ -29,6 +29,8 @@ Reference map for `batching_scheduler` modules, responsibilities, and common run
   - model loading and setup.
 - `batching_scheduler.engine.batch_processor`
   - tokenization and batch inference execution.
+- `batching_scheduler.engine.batch_streamer`
+  - routes each generated row to the correct request stream.
 - `batching_scheduler.utils.config`
   - settings and configuration plumbing.
 - `batching_scheduler.utils.metrics`

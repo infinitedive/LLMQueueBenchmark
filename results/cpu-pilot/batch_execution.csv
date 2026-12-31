@@ -1,0 +1,13 @@
+mode_id,lambda_rps,repeat,requests_total,requests_failed,release_count,released_requests,generate_calls,tensor_rows,prompt_truncations,coverage
+custom_naive,2,0,21,0,18,21,18,21,0,complete
+custom_naive,2,1,23,0,18,23,18,23,0,complete
+custom_naive,8,0,83,0,50,83,50,83,0,complete
+custom_naive,8,1,75,0,45,75,45,75,0,complete
+custom_naive,16,0,163,0,67,163,67,163,0,complete
+custom_naive,16,1,154,0,62,154,62,154,0,complete
+custom_dynamic,2,0,21,0,21,21,21,21,0,complete
+custom_dynamic,2,1,23,0,22,23,22,23,0,complete
+custom_dynamic,8,0,83,0,78,83,78,83,0,complete
+custom_dynamic,8,1,75,0,69,75,69,75,0,complete
+custom_dynamic,16,0,163,0,142,163,142,163,0,complete
+custom_dynamic,16,1,154,0,133,154,133,154,0,complete
