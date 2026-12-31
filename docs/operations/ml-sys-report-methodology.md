@@ -18,6 +18,8 @@ Both custom modes use static batching, a shared greedy generation implementation
 
 The [standard spec](ml-sys-report-spec.json) uses arrivals at 1, 2, 4, 8, 12, 16 and 24 requests/s, a 90-second horizon, five repeats and 64 client slots. The [development spec](ml-sys-report-spec.dev.json) uses four loads, 30 seconds and two repeats. Both use eight short demo prompts, a maximum of 128 output tokens and an initial seed of 42. The demo is a convenience workload. Token filtering is active only for file and dataset sources. Use representative prompts with a validated token-length distribution for generalization claims.
 
+The [TinyLlama check](../../results/tinyllama-preflight/README.md) explains why the specs select chat formatting and temperature zero. All modes use identical rendered strings and token IDs. Run the preflight against each serving runtime. It warms the model, so these sweeps measure a warmed service.
+
 For each rate the client adds the zero-based repeat index to the seed. Compare corresponding repeats across modes. Verify the recorded prompt pool digest, actual prompt count and observed arrivals. A matched random seed does not guarantee identical dispatch times. Repeat with a higher concurrency limit to check sensitivity to the load generator. Rotate the order of policies across independent experiments to check for warm caches and background effects.
 
 Use closed-loop runs to check fixed-iteration behavior separately. The automated portfolio workflow runs naive first and dynamic second. Report the order. Each managed mode writes `experiment.json`. Record the exact server command separately for externally started processes.

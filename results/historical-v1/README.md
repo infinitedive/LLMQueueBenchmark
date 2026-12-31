@@ -13,7 +13,7 @@ The original experiment used TinyLlama 1.1B Chat v1.0 on a single RTX PRO 6000 B
 | vLLM | 35 | 29,356 | 7,040 | 22,316 |
 | **Total** | **105** | **88,615** | **44,641** | **43,974** |
 
-All 37,601 blank custom responses had zero reported completion tokens. Among the vLLM records, 7,019 had empty output and missing completion counts, and 21 had whitespace and zero completion tokens. These observations do not identify a cause. A visible response alone also says nothing about quality.
+All 37,601 blank custom responses had zero reported completion tokens. Among the vLLM records, 7,019 had empty output and missing completion counts, and 21 had whitespace and zero completion tokens. A [subsequent controlled replay](../tinyllama-preflight/README.md) reproduced immediate EOS on the five affected custom prompts and verified chat formatting. The vLLM stop reasons remain unknown. A visible response alone also says nothing about quality.
 
 The original client measured latency before acquiring its concurrency slot. A run could continue while work drained after the arrival horizon. In the [per-repeat data](repeats.csv), the first fixed-policy repeat at 24 offered requests/s completed 2,060 requests over 1,293.52 seconds. Its time to first chunk includes any client backlog. The raw data cannot separate that delay retrospectively.
 

@@ -12,6 +12,8 @@ The benchmark client owns the [run, sweep and report files](../data-models/run-a
 
 Run `python -m llm_bench.analysis.mlsys_report` with `--require-clean-validation` and the matching `--spec` for a matrix. Inspect `artifact_validation.csv` even if the report stops early. A standalone run can succeed without prompt counts or plots. The comparison validator requires `per_bin_summary.csv` for every run, at least one successful request per run and `capacity_curve.png` for each sweep. Keep sweep plots enabled and use an endpoint that supplies prompt usage.
 
+When preflight is enabled each run also requires a consistent `preflight.json`. The strict flag rejects measured failures. Compare prompt format, template digest, decoding temperature, special-token policy and input IDs across modes. Use the same tokenizer revision and repeat seeds. Do not mix old and new input contracts.
+
 Match load grids and repeat controls across modes. Check the prompt digest, seed, model, request limits and measurement windows. Document hardware and server revisions separately. See the [comparison checklist](../operations/ml-sys-comparison-validity-checklist.md).
 
 For `batch_execution.csv`, `complete` requires zero failures, request totals matching both released requests and tensor rows, consistent release and call counters, and a plausible truncation count. The reader rejects counter decreases and detected restarts. `partial` indicates insufficient or inconsistent evidence. `unavailable` means no readable matching counters. Report these gaps even when client measurements are valid.

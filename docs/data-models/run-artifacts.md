@@ -13,6 +13,12 @@ The client writes a single run to `runs/<run_id>/` or a sweep to `sweep_runs/`. 
 | `per_bin_summary.csv` | Successful requests grouped by prompt length, when prompt token counts are available |
 | `server_metrics_timeseries.csv` | Relative sample time `t` and labeled [server series](telemetry-schema.md) when measurements are available |
 
+## Prompt preflight
+
+`preflight.json` records the distinct input count, failed count, per-input digests, ID verification status, errors, finish reasons and usage. The preflight-only command writes this file without starting measurements. Failed probes leave diagnostics and stop the run. In a sweep the client reuses checks for repeated inputs within that server process. Probe traffic warms the model and stays outside the measured window, request tables and counter deltas.
+
+`summary.json` includes `prompt_format`, `temperature`, `add_special_tokens` and whether preflight and token verification were enabled. When a tokenizer is used, inspect `tokenizer_revision`, `input_ids_sha256` and `rendered_prompt_tokens`. A template digest identifies the chat format. The requested revision may be absent for local paths. Preserve the actual model revision independently.
+
 ## Poisson sweep
 
 Each `lambda{rate}_rep{repeat}/` directory contains one run, for example `lambda2.0_rep0/`. Managed workflows also record the mode configuration in `experiment.json` at the mode root.

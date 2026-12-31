@@ -60,14 +60,15 @@ $model = (Resolve-Path ../.local/toy).Path
 python -m llm_bench.cli.portfolio_run --device cpu --model "$model" --max-tokens 3 --request-budget 3 --horizon-s 30 --lambdas 2 4 --sweep-repeats 2 --outdir-root ../report_runs/smoke
 ```
 
-Look in `report_runs/smoke/report_outputs/mlsys_report_summary.md`. Expect eight run directories in total, 24 successful requests under normal conditions, 54 required file checks and a `smoke_test` saturation status. The three-request budget tests data flow. It cannot establish capacity. The generated text comes from random weights.
+Look in `report_runs/smoke/report_outputs/mlsys_report_summary.md`. Expect eight run directories in total, 24 successful requests under normal conditions, 62 required file checks including eight preflight records and a `smoke_test` saturation status. The three-request budget tests data flow. It cannot establish capacity. The generated text comes from random weights.
 
 ## Run a model server manually
 
-For real inference, activate the server environment and start one configuration from `llm-scheduler-server/`. The example uses CUDA, and may download model weights. Set `--device cpu` for CPU execution. Pin model and tokenizer revisions for a formal comparison.
+For real inference, activate the server environment and start one configuration from `llm-scheduler-server/`. The example uses CUDA, and may download model weights. Set `--device cpu` for CPU execution. The commands below use the revision from the benchmark specs. See the [TinyLlama prompt replay](../../results/tinyllama-preflight/README.md) for a CPU check.
 
 ```bash
-python -m batching_scheduler --runtime custom --scheduler naive \
+REV=fe8a4ea1ffedaf415f4da2f062534de366a451e6
+python -m batching_scheduler --runtime custom --scheduler naive --model-revision "$REV" --tokenizer-revision "$REV" \
   --model-name TinyLlama/TinyLlama-1.1B-Chat-v1.0 \
   --max-batch-size 32 --batch-timeout 0.1 --host 127.0.0.1 --port 8000
 ```
@@ -75,7 +76,8 @@ python -m batching_scheduler --runtime custom --scheduler naive \
 To switch to the dynamic policy, stop that server and launch the next command.
 
 ```bash
-python -m batching_scheduler --runtime custom --scheduler dynamic \
+REV=fe8a4ea1ffedaf415f4da2f062534de366a451e6
+python -m batching_scheduler --runtime custom --scheduler dynamic --model-revision "$REV" --tokenizer-revision "$REV" \
   --model-name TinyLlama/TinyLlama-1.1B-Chat-v1.0 --max-batch-size 32 \
   --dynamic-bs-min 2 --dynamic-bs-mid 16 --dynamic-bs-max 32 \
   --dynamic-q1 2 --dynamic-q2 16 --dynamic-timeout-min-ms 2 \
@@ -86,7 +88,9 @@ python -m batching_scheduler --runtime custom --scheduler dynamic \
 For the managed vLLM runtime install `python -m pip install -e ".[vllm]"` in a compatible server environment. Review [GPU settings](vllm-gpu-settings.md) before choosing a profile.
 
 ```bash
-python -m batching_scheduler --runtime vllm --host 127.0.0.1 --port 8000 \
+REV=fe8a4ea1ffedaf415f4da2f062534de366a451e6
+python -m batching_scheduler --runtime vllm --vllm-launch-arg=--revision --vllm-launch-arg="$REV" \
+  --vllm-launch-arg=--tokenizer-revision --vllm-launch-arg="$REV" --host 127.0.0.1 --port 8000 \
   --model-name TinyLlama/TinyLlama-1.1B-Chat-v1.0 --vllm-host 127.0.0.1 --vllm-port 8001 \
   --vllm-launch-arg=--dtype --vllm-launch-arg=half
 ```

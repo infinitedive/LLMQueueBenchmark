@@ -2,6 +2,10 @@
 
 Use [the setup guide](local-dev.md) first. Run these commands from `llm-benchmark-client/` in the client environment. Use new output directories to keep trials independent.
 
+## Verify inputs before measuring
+
+Start with the [eight-prompt replay](../../results/tinyllama-preflight/README.md). The managed runners verify each new prompt before measurement. The client uses the tokenizer template once in chat mode. An immediate stop, failed request or mismatch in served IDs blocks the run. A standalone endpoint without a tokenization route can use `--preflight-only` without `--verify-token-ids` to check visible responses.
+
 ## Check the pipeline without a GPU
 
 The [two-policy CPU walkthrough](local-dev.md#run-both-policies-over-http) generates a toy checkpoint and starts both servers for you. For a quick check against an already running TinyLlama server, send eight requests in one pass.
@@ -29,7 +33,7 @@ Check `sweep_raw.csv` for backlog at cutoff, failure counts, client wait and ste
 Stop any server on the selected port. The command launches local custom servers in sequence. Preview the commands first, then remove `--dry-run`. The default device is CUDA.
 
 ```bash
-python -m llm_bench.cli.portfolio_run --dry-run --lambdas 1 2 4 \
+python -m llm_bench.cli.portfolio_run --dry-run --revision fe8a4ea1ffedaf415f4da2f062534de366a451e6 --lambdas 1 2 4 \
   --sweep-repeats 2 --horizon-s 30 --outdir-root ../report_runs/portfolio_repro
 ```
 

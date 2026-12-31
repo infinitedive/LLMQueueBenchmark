@@ -20,6 +20,8 @@ The benchmark client requests streamed completions with usage, as in this exampl
   "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
   "prompt": "The capital of France is",
   "max_tokens": 16,
+  "temperature": 0,
+  "add_special_tokens": true,
   "stream": true,
   "stream_options": {"include_usage": true}
 }
@@ -30,6 +32,12 @@ The custom server accepts one text prompt and a positive integer `max_tokens` (d
 - With `stream=false`, the server returns JSON with `choices` and `usage`.
 - With `stream=true`, the server sends `text/event-stream` chunks. Text appears in `choices[0].text`. The final custom chunk contains usage and a finish reason of `stop` or `length`, followed by `data: [DONE]`. A generation failure can arrive as an error event after streaming starts.
 - The vLLM proxy forwards the child’s status and response stream. Usage can arrive in a separate chunk with empty `choices`. Missing usage remains null. A stream ending without visible text fails the client’s success check.
+
+## Tokenization and decoding
+
+`POST /v1/tokenize` takes a prompt, model and boolean `add_special_tokens`. The custom server returns the full token list and count before clipping. The vLLM gateway forwards this to the child’s `/tokenize` route. The client compares the returned IDs against local encoding and checks the actual prompt usage from the completion stream. Managed checks reject inputs longer than 512 IDs.
+
+Custom inference is greedy. The client sends `temperature=0` to both runtimes. A nonzero temperature returns HTTP 400 on the custom server. Raw strings use the default special tokens. Rendered chat templates use `add_special_tokens=false`. The custom executor groups only consecutive requests with the same limit and special-token setting. EOS counts as a generated ID even when decoded text is empty.
 
 ## Observability
 

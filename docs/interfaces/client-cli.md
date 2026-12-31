@@ -15,6 +15,14 @@ After [setup](../operations/local-dev.md), `llm-bench` and `python -m llm_bench`
 | `--warmup-s`, `--cooldown-s`, `--window-s` | Trim the [steady observation interval](../principles/metrics-semantics.md) at either end, then group completions into windows. Defaults are 0, 0 and 1 second |
 | `--outdir`, `--no-plots` | Choose an output directory and optionally suppress run and sweep plots. Keep plots enabled for sweeps used in comparisons |
 
+## Prompt checks
+
+- `--prompt-format auto` uses chat for the named TinyLlama Chat demo and raw text otherwise. Select `chat` explicitly for a local chat checkpoint or `raw` for plain continuation. Chat requires a tokenizer template. Use `--tokenizer` and `--tokenizer-revision` to select it.
+- `--preflight-only` checks a single pool and exits. `--preflight` checks before a single timed run. Sweeps always check each new distinct prompt before measuring it. `--verify-token-ids` also checks the [serving tokenizer](http-api.md#tokenization-and-decoding) and prompt usage. Matrix and portfolio commands enable this automatically.
+- The portfolio accepts `--prompt-format` and `--revision`. The latter pins the server model and both tokenizers. All client requests use temperature zero.
+
+[Reproduce the eight-prompt check](../../results/tinyllama-preflight/README.md)
+
 ## Workloads and repeats
 
 `--workload demo` supplies eight prompts. Other built-ins are `short`, `long` and `mixed`. Use `file` with a newline-delimited `--workload-file` or select `wikitext` or `lambada` with `--dataset-split`. The default token limits (`--min-prompt-toks 128 --max-prompt-toks 2048`) apply only to file and dataset inputs. Check `actual_num_prompts` against the requested `--num-prompts` (default 20).

@@ -1,6 +1,6 @@
 # RequestRecord · schema 2.0
 
-The [client dataclass](https://github.com/Mentiforce-013/llm-benchmark-client/blob/2d7937e2f038fa7b99ab0a7b954aede1bc9362d6/src/llm_bench/loadgen/records.py) defines the CSV column order and JSONL row fields. Both files include failures. Treat raw text and error details as private inputs to analysis.
+The [client dataclass](https://github.com/Mentiforce-013/llm-benchmark-client/blob/590be5a81fe40c178492b18418ca37a21c4ffda4/src/llm_bench/loadgen/records.py) defines the CSV column order and JSONL row fields. Both files include failures. The `prompt` field contains the exact text submitted to the endpoint, including any rendered chat formatting. Treat raw text and error details as private inputs to analysis.
 
 | Group | Fields |
 |---|---|
